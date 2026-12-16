@@ -42,8 +42,10 @@ curl -fsSL "$CPR_PATCH" | git apply
 
 # 2) Ayar: cihazın kendi .config'i + yeni modüller
 cp "$ROOT/kernel/stick-$KREL.config" .config
-for s in $EXTRA; do ./scripts/config --file .config --module "$s"; done
+# --keep-case: MT76x0U gibi küçük harfli semboller büyük harfe çevrilmesin
+for s in $EXTRA; do ./scripts/config --file .config --keep-case --module "$s"; done
 make olddefconfig
+for s in $EXTRA; do grep -q "^CONFIG_$s=m" .config || { echo "HATA: CONFIG_$s modül olarak açılamadı"; exit 1; }; done
 
 # 3) Güvenlik kontrolü: mevcut ayarların HİÇBİRİ değişmemeli.
 #    İzin verilen tek değişiklik: yeni bir sembolün "m" olması ya da
@@ -59,7 +61,17 @@ def load(p):
         if m: d[m[1]] = 'n'
     return d
 old, new = load(sys.argv[1]), load(sys.argv[2])
-bad, added = [], []
+# Derleme ortamının otomatik tespitleri: koda etkisi yok (Rust bu çekirdekte kapalı,
+# GCC sürümü yukarıda ayrıca 15.2 olarak doğrulanıyor). Yalnızca yazdırılır.
+ENV = re.compile(r'^CONFIG_(CC_VERSION_TEXT|CC_CAN_LINK(_STATIC)?|RUSTC_\w+|RUST_IS_AVAILABLE|BINDGEN_VERSION_TEXT|PAHOLE_VERSION)$')
+assert old.get('CONFIG_RUST', 'n') == 'n', 'CONFIG_RUST açık: Rust tespitleri göz ardı edilemez'
+bad, added, env = [], [], []
+for k in sorted(set(old) | set(new)):
+    if ENV.match(k) and old.get(k, 'n') != new.get(k, 'n'):
+        env.append(f'{k}: {old.get(k, "(yok)")} -> {new.get(k, "(yok)")}')
+old = {k: v for k, v in old.items() if not ENV.match(k)}
+new = {k: v for k, v in new.items() if not ENV.match(k)}
+if env: print('Derleme ortamı farkları (zararsız):\n  ' + '\n  '.join(env))
 for k, v in old.items():
     nv = new.get(k, 'n')
     if nv == v: continue
