@@ -65,6 +65,9 @@ old, new = load(sys.argv[1]), load(sys.argv[2])
 # GCC sürümü yukarıda ayrıca 15.2 olarak doğrulanıyor). Yalnızca yazdırılır.
 ENV = re.compile(r'^CONFIG_(CC_VERSION_TEXT|CC_CAN_LINK(_STATIC)?|RUSTC_\w+|RUST_IS_AVAILABLE|BINDGEN_VERSION_TEXT|PAHOLE_VERSION)$')
 assert old.get('CONFIG_RUST', 'n') == 'n', 'CONFIG_RUST açık: Rust tespitleri göz ardı edilemez'
+# Yalnızca yeni modüllerin KENDİ kodunu etkileyen bool seçenekler (kaynakta doğrulandı):
+#   MT76_LEDS: mt76 içinde IS_ENABLED() ile LED kodu; gömülü çekirdeğe dokunmaz.
+ALLOW_NEW_Y = {'CONFIG_MT76_LEDS'}
 bad, added, env = [], [], []
 for k in sorted(set(old) | set(new)):
     if ENV.match(k) and old.get(k, 'n') != new.get(k, 'n'):
@@ -79,7 +82,8 @@ for k, v in old.items():
     bad.append(f'{k}: {v} -> {nv}')
 for k, v in new.items():
     if k not in old and v != 'n':
-        (added if v == 'm' else bad).append(f'{k}={v}' if v == 'm' else f'{k}: (yok) -> {v}')
+        if v == 'm' or (v == 'y' and k in ALLOW_NEW_Y): added.append(f'{k}={v}')
+        else: bad.append(f'{k}: (yok) -> {v}')
 print('Yeni modüller:\n  ' + '\n  '.join(sorted(added)))
 if bad:
     print('HATA: çekirdeğe gömülü ayarlar değişiyor, bu yolla yapılamaz:\n  ' + '\n  '.join(sorted(bad)))
