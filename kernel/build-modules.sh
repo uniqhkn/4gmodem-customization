@@ -20,6 +20,10 @@ VERMAGIC="$KREL SMP preempt mod_unload aarch64"
 EXTRA="USB_ACM USB_SERIAL_CH341 USB_SERIAL_FTDI_SIO USB_SERIAL_PL2303
        MT7601U MT76x0U MT76x2U RTW88 RTW88_8821CU RTW88_8822BU"
 
+# Boş ama TANIMLI olmalı: aksi hâlde git ağacından derlenince sürüme "+" eklenir
+# (6.12.1-cpr+) ve modüller cihazdaki 6.12.1-cpr çekirdeğine yüklenmez.
+export LOCALVERSION=
+
 ROOT=$(pwd)
 B=$ROOT/build; OUT=$ROOT/out
 mkdir -p "$B" "$OUT"
